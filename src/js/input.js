@@ -1,5 +1,5 @@
-// Управление одной рукой: только левая часть клавиатуры.
-// W A S D — движение, Пробел — стрелять, E — подобрать, Q — сменить оружие, R — перезарядка.
+// Управление: WASD — движение, мышь — прицел, ЛКМ или Пробел — стрелять,
+// E — подобрать, Q — сменить оружие, R — перезарядка.
 
 const KEY_MAP = {
   KeyW: "up",
@@ -17,6 +17,11 @@ export class Input {
     this.held = new Set();      // действия, которые держат прямо сейчас
     this.pressed = new Set();   // действия, нажатые в этом кадре (одно срабатывание)
 
+    // Мышь: позиция в пикселях канваса + нажата ли левая кнопка.
+    this.mouseX = 0;
+    this.mouseY = 0;
+    this.mouseDown = false;
+
     window.addEventListener("keydown", (e) => {
       const action = KEY_MAP[e.code];
       if (!action) return;
@@ -31,6 +36,28 @@ export class Input {
       if (!action) return;
       this.held.delete(action);
     });
+  }
+
+  // Привязываем мышь к канвасу: пересчитываем координаты с учётом масштаба CSS.
+  attachMouse(canvas) {
+    const toCanvas = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      this.mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+      this.mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+    };
+
+    canvas.addEventListener("mousemove", toCanvas);
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 0) {
+        toCanvas(e);
+        this.mouseDown = true;
+      }
+    });
+    window.addEventListener("mouseup", (e) => {
+      if (e.button === 0) this.mouseDown = false;
+    });
+    // не показываем контекстное меню по правому клику на игре
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   }
 
   isHeld(action) {

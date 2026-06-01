@@ -35,6 +35,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   image-rendering: pixelated;
+  cursor: crosshair;
 }
 
 /* Overlays */

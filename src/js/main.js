@@ -50,6 +50,7 @@ const ui = {
 };
 
 const input = new Input();
+input.attachMouse(canvas);
 const game = new Game(canvas, ui);
 
 function beginGame() {

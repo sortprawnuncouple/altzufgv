@@ -22,6 +22,7 @@ export class Zombie {
     this.score = t.score;
     this.attackCooldown = 0;
     this.wiggle = Math.random() * Math.PI * 2; // лёгкое покачивание при ходьбе
+    this.facing = 0;                            // куда повёрнут (на игрока)
   }
 
   isAlive() {
@@ -36,6 +37,7 @@ export class Zombie {
       const dy = (target.y - this.y) / d;
       this.x += dx * this.speed * dt;
       this.y += dy * this.speed * dt;
+      this.facing = Math.atan2(dy, dx);
     }
     if (this.attackCooldown > 0) this.attackCooldown -= dt;
   }

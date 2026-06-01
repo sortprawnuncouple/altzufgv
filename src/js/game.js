@@ -115,6 +115,7 @@ export class Game {
     if (!p.isAlive()) return;
 
     this.handleMovement(dt);
+    this.aimAtMouse();
     this.handleActions(dt);
     p.update(dt);
 
@@ -185,10 +186,17 @@ export class Game {
       dx /= len; dy /= len;
       p.x += dx * p.speed * dt;
       p.y += dy * p.speed * dt;
-      p.facing = Math.atan2(dy, dx); // целимся туда, куда идём
     }
     p.x = clamp(p.x, p.radius, WORLD.w - p.radius);
     p.y = clamp(p.y, p.radius, WORLD.h - p.radius);
+  }
+
+  // Прицел: учёный смотрит в сторону курсора мыши.
+  aimAtMouse() {
+    const p = this.player;
+    const worldMx = this.cam.x + this.input.mouseX;
+    const worldMy = this.cam.y + this.input.mouseY;
+    p.facing = Math.atan2(worldMy - p.y, worldMx - p.x);
   }
 
   handleActions(dt) {
@@ -209,7 +217,7 @@ export class Game {
       this.tryPickup();
     }
 
-    if (this.input.isHeld("shoot") && p.canShoot()) {
+    if ((this.input.isHeld("shoot") || this.input.mouseDown) && p.canShoot()) {
       this.shoot();
     }
   }
@@ -416,15 +424,37 @@ export class Game {
     const ctx = this.ctx;
     for (const z of this.zombies) {
       const wob = Math.sin(z.wiggle) * 2;
+      const r = z.radius;
+      const swing = Math.sin(z.wiggle) * 0.18; // покачивание рук при ходьбе
       ctx.save();
       ctx.translate(z.x, z.y + wob);
+      ctx.rotate(z.facing); // +x = вперёд, на игрока
+
       // тело
       ctx.fillStyle = z.color;
-      ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, Math.PI * 2); ctx.fill();
-      // глаза
+      ctx.beginPath(); ctx.ellipse(-r * 0.1, 0, r, r * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+      // тёмное пятно (гниль)
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.beginPath(); ctx.ellipse(-r * 0.1, r * 0.2, r * 0.55, r * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+
+      // руки тянутся вперёд
+      ctx.strokeStyle = z.color;
+      ctx.lineCap = "round";
+      ctx.lineWidth = r * 0.34;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(r * 0.1, side * r * 0.5);
+        ctx.lineTo(r * 1.3, side * r * (0.3 + swing));
+        ctx.stroke();
+      }
+
+      // голова
+      ctx.fillStyle = z.color;
+      ctx.beginPath(); ctx.arc(r * 0.55, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+      // глаза смотрят вперёд
       ctx.fillStyle = "#ff3b3b";
-      ctx.beginPath(); ctx.arc(-z.radius * 0.3, -z.radius * 0.2, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(z.radius * 0.3, -z.radius * 0.2, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.8, -r * 0.18, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.8, r * 0.18, r * 0.12, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
       // полоска здоровья
@@ -463,33 +493,53 @@ export class Game {
   drawPlayer() {
     const ctx = this.ctx;
     const p = this.player;
+    const r = p.radius;
     ctx.save();
     ctx.translate(p.x, p.y);
 
     // тень
     ctx.fillStyle = "rgba(0,0,0,0.35)";
-    ctx.beginPath(); ctx.ellipse(0, p.radius * 0.6, p.radius, p.radius * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, r * 0.7, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
 
-    ctx.rotate(p.facing);
-    // ствол оружия
-    ctx.fillStyle = "#2c343b";
-    ctx.fillRect(p.radius - 2, -3, 16, 6);
-    ctx.fillStyle = p.weapon.color;
-    ctx.fillRect(p.radius + 10, -2, 4, 4);
-    ctx.rotate(-p.facing);
+    ctx.rotate(p.facing); // +x = вперёд, на курсор
 
-    // халат учёного
+    // тело — халат учёного
     ctx.fillStyle = "#e7eef2";
-    ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-r * 0.05, 0, r * 0.95, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+    // полоска халата
+    ctx.strokeStyle = "#b8c6cf";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * 0.5); ctx.lineTo(-r * 0.25, r * 0.5); ctx.stroke();
+
+    // руки (рукава) держат оружие — тянутся к стволу
+    ctx.strokeStyle = "#e7eef2";
+    ctx.lineCap = "round";
+    ctx.lineWidth = r * 0.32;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, side * r * 0.5);
+      ctx.lineTo(r * 0.95, side * r * 0.16);
+      ctx.stroke();
+    }
+
+    // оружие в руках
+    ctx.fillStyle = "#2c343b";
+    ctx.fillRect(r * 0.7, -3, 18, 6);
+    ctx.fillStyle = p.weapon.color;
+    ctx.fillRect(r * 0.7 + 16, -2.5, 5, 5);
+
     // голова
     ctx.fillStyle = "#caa07a";
-    ctx.beginPath(); ctx.arc(0, 0, p.radius * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.15, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    // защитные очки
+    ctx.fillStyle = "#7adfff";
+    ctx.beginPath(); ctx.arc(r * 0.35, -r * 0.18, r * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.35, r * 0.18, r * 0.13, 0, Math.PI * 2); ctx.fill();
 
     // вспышка выстрела
     if (this.muzzle > 0) {
-      ctx.rotate(p.facing);
       ctx.fillStyle = "rgba(255,230,120,0.9)";
-      ctx.beginPath(); ctx.arc(p.radius + 16, 0, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.7 + 24, 0, 6, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
